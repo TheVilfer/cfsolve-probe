@@ -1,25 +1,40 @@
 name: solve
 on: workflow_dispatch
 jobs:
-  solve:
+  camoufox:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: fetch binary
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libgtk-3-0 libdbus-glib-1-2 libxt6 libasound2 libx11-xcb1 libxcb-shm0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libatk1.0-0 libatk-bridge2.0-0 libcups2 libxfixes3 libxkbcommon0 libxcursor1 libxi6 libdrm2 fonts-liberation fonts-dejavu-core fontconfig xvfb >/dev/null
+      - name: install
+        run: pip install -q "camoufox[geoip]" && python -m camoufox fetch
+      - name: solve
         run: |
-          curl -sL -o cf-solve "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1/cf-solve"
-          chmod +x cf-solve
-      - name: solve nonecap
-        run: |
-          for i in 1 2 3; do
-            ./cf-solve https://dashboard.nonecap.com/signup --turnstile \
-              --sitekey 0x4AAAAAADkESu5VN02iaX-3 --wait 20 --json 2>/dev/null \
-              | python3 -c "import json,sys; d=json.load(sys.stdin); t=d.get('turnstile') or ''; print('nonecap run$i:', d.get('verdict'), 'token:', 'yes' if t else 'no', 'elapsed:', d.get('elapsed_ms'))"
-          done
-      - name: solve vfs
-        run: |
-          for i in 1 2 3; do
-            ./cf-solve https://visa.vfsglobal.com/rus/ru/fra/login --turnstile \
-              --sitekey 0x4AAAAAABhlz7Ei4byodYjs --wait 20 --json 2>/dev/null \
-              | python3 -c "import json,sys; d=json.load(sys.stdin); t=d.get('turnstile') or ''; print('vfs run$i:', d.get('verdict'), 'token:', 'yes' if t else 'no', 'elapsed:', d.get('elapsed_ms'))"
-          done
+          cat > /tmp/s.py << 'EOF'
+          import asyncio, time
+          STUB = """<!doctype html>
+          <html><head><meta charset="utf-8">
+          <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+          </head><body>
+          <div class="cf-turnstile" data-sitekey="0x4AAAAAABhlz7Ei4byodYjs"></div>
+          </body></html>"""
+          async def main():
+              from camoufox.async_api import AsyncCamoufox
+              async with AsyncCamoufox(headless=True, i_know_what_im_doing=True) as browser:
+                  page = await browser.new_page()
+                  async def route(route):
+                      await route.fulfill(status=200, content_type="text/html", body=STUB)
+                  await page.route("https://visa.vfsglobal.com/**", route)
+                  t0 = time.monotonic()
+                  await page.goto("https://visa.vfsglobal.com/rus/ru/fra/login", wait_until="domcontentloaded", timeout=30000)
+                  for i in range(45):
+                      await page.wait_for_timeout(1000)
+                      tok = await page.evaluate("(document.querySelector('[name=cf-turnstile-response]')||{}).value || ''")
+                      if len(tok) > 100:
+                          print("TOKEN: len %d in %.1fs" % (len(tok), time.monotonic() - t0))
+                          return
+                  print("NO TOKEN in 45s")
+          asyncio.run(main())
+          EOF
+          timeout 120 python /tmp/s.py 2>&1 | grep -viE "warning|warn|alias" | tail -3
