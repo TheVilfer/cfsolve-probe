@@ -1,0 +1,25 @@
+name: solve
+on: workflow_dispatch
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: fetch binary
+        run: |
+          curl -sL -o cf-solve "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1/cf-solve"
+          chmod +x cf-solve
+      - name: solve nonecap
+        run: |
+          for i in 1 2 3; do
+            ./cf-solve https://dashboard.nonecap.com/signup --turnstile \
+              --sitekey 0x4AAAAAADkESu5VN02iaX-3 --wait 20 --json 2>/dev/null \
+              | python3 -c "import json,sys; d=json.load(sys.stdin); t=d.get('turnstile') or ''; print('nonecap run$i:', d.get('verdict'), 'token:', 'yes' if t else 'no', 'elapsed:', d.get('elapsed_ms'))"
+          done
+      - name: solve vfs
+        run: |
+          for i in 1 2 3; do
+            ./cf-solve https://visa.vfsglobal.com/rus/ru/fra/login --turnstile \
+              --sitekey 0x4AAAAAABhlz7Ei4byodYjs --wait 20 --json 2>/dev/null \
+              | python3 -c "import json,sys; d=json.load(sys.stdin); t=d.get('turnstile') or ''; print('vfs run$i:', d.get('verdict'), 'token:', 'yes' if t else 'no', 'elapsed:', d.get('elapsed_ms'))"
+          done
