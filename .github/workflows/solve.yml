@@ -1,12 +1,12 @@
 name: solve
 on: workflow_dispatch
 jobs:
-  camoufox:
+  camoufox-xvfb:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: deps
-        run: sudo apt-get update -qq; sudo apt-get install -y -qq libgtk-3-0 libdbus-glib-1-2 libxt6 libasound2 libgbm1 libpango-1.0-0 libcairo2 libxkbcommon0 libxfixes3 libxi6 libdrm2 fonts-liberation fontconfig xvfb || true
+        run: sudo apt-get update -qq; sudo apt-get install -y -qq libgtk-3-0 libdbus-glib-1-2 libxt6 libasound2 libgbm1 libpango-1.0-0 libcairo2 libxkbcommon0 libxfixes3 libxi6 libdrm2 fonts-liberation fontconfig xvfb mesa-utils libgl1-mesa-dri || true
       - name: install
         run: pip install -q "camoufox[geoip]" && python -m camoufox fetch
       - name: solve
@@ -21,20 +21,20 @@ jobs:
           </body></html>"""
           async def main():
               from camoufox.async_api import AsyncCamoufox
-              async with AsyncCamoufox(headless=True, i_know_what_im_doing=True) as browser:
+              async with AsyncCamoufox(headless=False, i_know_what_im_doing=True) as browser:
                   page = await browser.new_page()
                   async def route(route):
                       await route.fulfill(status=200, content_type="text/html", body=STUB)
                   await page.route("https://visa.vfsglobal.com/**", route)
                   t0 = time.monotonic()
                   await page.goto("https://visa.vfsglobal.com/rus/ru/fra/login", wait_until="domcontentloaded", timeout=30000)
-                  for i in range(45):
+                  for i in range(40):
                       await page.wait_for_timeout(1000)
                       tok = await page.evaluate("(document.querySelector('[name=cf-turnstile-response]')||{}).value || ''")
                       if len(tok) > 100:
                           print("TOKEN: len %d in %.1fs" % (len(tok), time.monotonic() - t0))
                           return
-                  print("NO TOKEN in 45s")
+                  print("NO TOKEN in 40s")
           asyncio.run(main())
           EOF
-          timeout 120 python /tmp/s.py 2>&1 | grep -viE "warning|warn|alias" | tail -3
+          timeout 120 python /tmp/s.py 2>&1 | grep -viE "warning|warn|alias" | tail -2
