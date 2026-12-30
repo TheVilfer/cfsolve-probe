@@ -37,4 +37,6 @@ jobs:
                   print("NO TOKEN in 40s")
           asyncio.run(main())
           EOF
-          timeout 120 python /tmp/s.py 2>&1 | grep -viE "warning|warn|alias" | tail -2
+          Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 timeout 120 python /tmp/s.py 2>&1 | grep -viE "warning|warn|alias" | tail -2
